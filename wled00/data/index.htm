@@ -187,6 +187,7 @@
 					<label class="check fxpl">Favorites only<input type="checkbox" id="fxvFav" onchange="setFxView()"><span class="checkmark"></span></label>
 					<label class="check fxpl">Audio reactive only &#9834;<input type="checkbox" id="fxvAudio" onchange="setFxView()"><span class="checkmark"></span></label>
 					<label class="check fxpl">Live preview of active effect<input type="checkbox" id="fxvPrev" onchange="setFxPrev(this.checked)"><span class="checkmark"></span></label>
+					<label id="fxvPinL" class="check fxpl">Pin active effect (compact bar) while scrolling<input type="checkbox" id="fxvPin" onchange="setFxPin(this.checked)"><span class="checkmark"></span></label>
 					<p class="fxph">Type</p>
 					<div id="filters">
 						<label id="filterPal" title="Uses palette" class="check fxpl">&#x1F3A8; Uses palette
@@ -225,6 +226,7 @@
 						<button class="btn" onclick="tglFxPanel()">Done</button>
 					</div>
 				</div>
+				<div id="fxpin" class="hide" onclick="fxPinClick()" role="button" aria-label="Show active effect"><span class="fxpinn"></span><canvas class="fxlvc fxpinc" height="1"></canvas><span class="fxpinx">&#9662;</span></div>
 			</div>
 			<div id="fxlist" class="list">
 				<div class="lstI">

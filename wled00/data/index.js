@@ -112,6 +112,7 @@ function applyCfg()
 	sCol('--t-b', cfg.theme.alpha.tab);
 	sCol('--sgp', !cfg.comp.segpwr ? "block":"none"); // show/hide segment power
 	d.documentElement.classList.toggle('fxdet', !!cfg.comp.fxview); // detailed effect list (cards with badges)
+	placeFxCard();
 	size();
 	localStorage.setItem('wledUiCfg', JSON.stringify(cfg));
 	if (lastinfo.leds) updateUI(); // update component visibility
@@ -990,13 +991,14 @@ function populateEffects()
 				}
 				nm += `<span class="fxg">${gl}</span>`;
 			}
-			html += generateListItemHtml('fx',id,nm,'setFX',
+			html += generateListItemHtml('fx',id,nm,'fxClick',
 				`<div class="fxbadges">${bd.map((b)=>`<span>${b}</span>`).join('')}</div>`+
 				`<div class="fxact"><button class="fxbtn fxfav" aria-label="Favorite" onclick="event.stopPropagation();tglFxFav(${id})">&#9734;</button>`+
 				`<button class="fxbtn" aria-label="More" onclick="event.stopPropagation();fxMenu(${id})">&#8943;</button></div>`,fd);
 		}
 	}
 
+	parkFxCard(); // the effect settings must not be destroyed with the old list
 	gId('fxlist').innerHTML=html;
 	fxNames = {};
 	for (let ef of effects) fxNames[ef.id] = ef.name;
@@ -1364,6 +1366,7 @@ function applyFxView(fromSearch = false)
 	list.classList.toggle('hide', cats.length > 0);
 	renderFxCats(cats, q);
 	renderFxActive();
+	placeFxCard();
 }
 
 // sections for the selected categories (effects and saved presets)
@@ -1452,6 +1455,8 @@ function renderFxPanel()
 	gId('fxvFav').checked = fxView.fav;
 	gId('fxvAudio').checked = fxView.audio;
 	gId('fxvPrev').checked = !!fxLvOn;
+	gId('fxvPin').checked = fxPin;
+	gId('fxvPinL').classList.toggle('hide', !fxDetOn());
 	d.querySelectorAll('#fxpanel input[name=fxsort]').forEach((e) => { e.checked = e.value === fxPrefs.sort; });
 	let html = '';
 	const row = (cid, name, cnt) => `<label class="check fxpl">${esc(name)} <small>(${cnt})</small><input type="checkbox" data-cid="${cid}" ${fxView.cats.includes(cid)?'checked':''} onchange="setFxView()"><span class="checkmark"></span></label>`;
@@ -1498,6 +1503,7 @@ function tglFxFav(id)
 	tglInArr(fxPrefs.fav, id);
 	saveFxPrefs();
 	applyFxView();
+	renderFxMenu();
 }
 
 function tglFxHid(id)
@@ -1505,6 +1511,7 @@ function tglFxHid(id)
 	tglInArr(fxPrefs.hid, id);
 	saveFxPrefs();
 	applyFxView();
+	renderFxMenu();
 	if (!gId('fxpanel').classList.contains('hide')) renderFxPanel();
 }
 
@@ -1515,6 +1522,8 @@ function tglFxInCat(cid, id)
 	const i = cat.items.findIndex((e) => e.n === undefined && e.fx === id);
 	if (i < 0) cat.items.push({fx: id}); else cat.items.splice(i, 1);
 	saveFxPrefs();
+	applyFxView();
+	renderFxMenu();
 }
 
 function addFxCat()
@@ -1584,28 +1593,28 @@ function applyFxCatPreset(cid, i)
 	requestJson({on: true, bri: e.bri, seg: seg});
 }
 
-// "more" menu of an effect: description, favorite, categories, hidden
-var fxTryPrev = -1; // effect that was active before "Try on LEDs" (-1: nothing to undo)
+// "more" menu of an effect: description (behind the info button), favorite, categories, hidden
+var fxInfoOpen = false; // description shown in the "more" menu / expanded card
 
-// close the "more" menu; with undo=true an effect only tried from the menu is switched back
-function closeFxMenu(undo = false)
+function closeFxMenu()
 {
 	const m = gId('fxmenu');
 	if (m) m.remove();
-	if (undo && fxTryPrev >= 0) setFX(fxTryPrev);
-	fxTryPrev = -1;
 	fxMenuId = -1;
 	startFxLv(); // the live stream may no longer be needed
 }
 
 function fxMenu(id)
 {
+	// in the detailed view the active effect has its own expandable card
+	if (fxDetOn() && id === selectedFx) { fxClick(id); return; }
 	const open = fxMenuId === id;
-	closeFxMenu(true);
+	closeFxMenu();
 	if (open) return;
 	const it = gId('fxlist').querySelector(`.lstI[data-id="${id}"]`);
 	if (!it) return;
 	fxMenuId = id;
+	fxInfoOpen = false;
 	const m = d.createElement('div');
 	m.id = 'fxmenu';
 	it.after(m);
@@ -1613,36 +1622,142 @@ function fxMenu(id)
 	m.scrollIntoView({behavior: "instant", block: "center"});
 }
 
-// content of the "more" menu: description, live preview (active effect) or "Try on LEDs", favorite, categories, hidden
+// info button and description, favorite, category and "Hidden" switches of an effect
+function fxOptsHtml(id, rerender)
+{
+	const desc = fxDesc(id);
+	const tag = (txt, on, fn) => `<button class="fxtag${on?' act':''}" aria-pressed="${on}" onclick="event.stopPropagation();${fn}">${txt}</button>`;
+	let html = '<div class="fxtags">';
+	if (desc) html += `<button class="fxtag fxinfo${fxInfoOpen?' act':''}" aria-label="Description" aria-expanded="${fxInfoOpen}" onclick="event.stopPropagation();fxInfoOpen=!fxInfoOpen;${rerender}">&#9432;</button>`;
+	html += tag("&#9733; Favorite", fxPrefs.fav.includes(id), `tglFxFav(${id})`);
+	for (const c of fxPrefs.cats) html += tag(esc(c.n), c.items.some((e) => e.n === undefined && e.fx === id), `tglFxInCat(${c.id},${id})`);
+	html += tag("Hidden", fxPrefs.hid.includes(id), `tglFxHid(${id})`);
+	html += '</div>';
+	if (desc && fxInfoOpen) html += `<p class="fxmd">${esc(desc)}</p>`;
+	return html;
+}
+
+// content of the "more" menu: live preview (active effect only), info, favorite, categories, hidden
 function renderFxMenu()
 {
 	const m = gId('fxmenu');
 	const id = fxMenuId;
 	if (!m || id < 0) return;
-	const desc = fxDesc(id);
-	const cb = (txt, on, fn) => `<label class="check fxpl">${txt}<input type="checkbox" ${on?'checked':''} onchange="${fn}"><span class="checkmark"></span></label>`;
-	let html = desc ? `<p class="fxmd">${esc(desc)}</p>` : '';
-	if (id === selectedFx) {
-		html += `<canvas class="fxlvc fxmlv" height="1"></canvas>`;
-		if (fxTryPrev >= 0) html += `<div class="fxpbtns"><button class="btn" onclick="fxTryPrev=-1;renderFxMenu()">Keep</button><button class="btn" onclick="closeFxMenu(true)">Undo</button></div>`;
-	} else {
-		html += `<button class="fxpb" onclick="tryFx(${id})">&#9654; Try on LEDs</button>`;
-	}
-	html += cb("Favorite &#9733;", fxPrefs.fav.includes(id), `tglFxFav(${id})`);
-	for (const c of fxPrefs.cats) html += cb(esc(c.n), c.items.some((e) => e.n === undefined && e.fx === id), `tglFxInCat(${c.id},${id})`);
-	html += cb("Hidden", fxPrefs.hid.includes(id), `tglFxHid(${id})`);
-	m.innerHTML = html;
+	m.innerHTML = (id === selectedFx ? `<canvas class="fxlvc fxmlv" height="1"></canvas>` : '') + fxOptsHtml(id, 'renderFxMenu()');
 	startFxLv();
 }
 
-// switch to an effect from its menu; "Undo" (or closing the menu with the ... button) switches back
-function tryFx(id)
+// detailed view: the selected effect card expands below the effect with live preview, effect settings
+// (the #sliders block is moved into the card), info, favorite and categories.
+// An optional compact bar under the search field shows the active effect while its card is scrolled out of view.
+var fxExp = true; // the selected effect card is expanded
+var fxPin = localStorage.getItem('wledFxPin') === '1';
+
+const fxDetOn = () => !!cfg.comp.fxview && !simplifiedUI;
+
+// click on an effect: select it; a click on the already selected effect folds its card in/out
+function fxClick(id)
 {
-	if (fxTryPrev < 0) fxTryPrev = selectedFx;
+	if (fxDetOn() && id === selectedFx) {
+		fxExp = !fxExp;
+		placeFxCard();
+		if (fxExp) { const c = gId('fxcard'); if (c) c.scrollIntoView({behavior: "smooth", block: "nearest"}); }
+		return;
+	}
+	fxExp = true;
 	setFX(id);
-	selectedFx = id; // the state update from the device follows; show the preview right away
-	renderFxMenu();
 }
+
+// move the effect settings back to their original place below the effect list
+function parkFxCard()
+{
+	const c = gId('fxcard');
+	if (!c) return;
+	const sl = gId('sliders');
+	if (c.contains(sl)) gId('fx').after(sl);
+	c.remove();
+}
+
+function placeFxCard()
+{
+	const list = gId('fxlist');
+	if (!list) return;
+	const sel = list.querySelector('.lstI.selected');
+	list.querySelectorAll('.lstI.fxopen').forEach((e) => { if (e !== sel) e.classList.remove('fxopen'); });
+	const on = fxDetOn() && fxExp && sel && sel.style.display !== 'none' && !sel.classList.contains('hide') && !list.classList.contains('hide');
+	if (!on) {
+		if (sel) sel.classList.remove('fxopen');
+		if (gId('fxcard')) { parkFxCard(); startFxLv(); }
+		fxPinCheck();
+		return;
+	}
+	sel.classList.add('fxopen');
+	let c = gId('fxcard');
+	const isNew = !c;
+	if (isNew) {
+		c = d.createElement('div');
+		c.id = 'fxcard';
+		c.innerHTML = `<canvas class="fxlvc fxmlv" height="1"></canvas><div id="fxcsl"></div><div id="fxcopt"></div>`;
+	}
+	if (sel.nextElementSibling !== c) sel.after(c);
+	const sl = gId('sliders');
+	if (!c.contains(sl)) gId('fxcsl').appendChild(sl);
+	renderFxCard();
+	if (isNew) startFxLv();
+	fxPinCheck();
+}
+
+function renderFxCard()
+{
+	const o = gId('fxcopt');
+	if (o) o.innerHTML = fxOptsHtml(selectedFx, 'renderFxCard()');
+}
+
+function setFxPin(on)
+{
+	fxPin = on;
+	localStorage.setItem('wledFxPin', on ? '1' : '0');
+	fxPinCheck();
+}
+
+// show the compact bar of the active effect only while its card is outside the visible part of the list
+var fxPinRaf = 0;
+function fxPinCheck()
+{
+	if (fxPinRaf) return;
+	fxPinRaf = requestAnimationFrame(() => {
+		fxPinRaf = 0;
+		const p = gId('fxpin');
+		if (!p) return;
+		const list = gId('fxlist');
+		const sel = list.querySelector('.lstI.selected');
+		let show = false;
+		if (fxPin && fxDetOn() && sel && sel.style.display !== 'none' && !list.classList.contains('hide') && gId('Effects').offsetParent !== null) {
+			const top = gId('fxFind').getBoundingClientRect().bottom - p.offsetHeight;
+			const bot = gId('Effects').getBoundingClientRect().bottom;
+			const end = (gId('fxcard') || sel).getBoundingClientRect();
+			const r = sel.getBoundingClientRect();
+			show = end.bottom < top + 24 || r.top > bot - 24;
+		}
+		if (show) {
+			const name = sel.querySelector('.lstIname').innerText.replace(/[^\x00-\x7F]/g, "").trim();
+			if (p.dataset.name !== name) { p.dataset.name = name; p.querySelector('.fxpinn').textContent = name; }
+		}
+		p.classList.toggle('hide', !show);
+	});
+}
+
+// click on the compact bar: scroll to the active effect and expand its card
+function fxPinClick()
+{
+	const sel = gId('fxlist').querySelector('.lstI.selected');
+	if (!sel) return;
+	fxExp = true;
+	placeFxCard();
+	sel.scrollIntoView({behavior: "instant", block: "center"});
+	fxPinCheck();
+}
+d.addEventListener('scroll', fxPinCheck, true);
 // AI: end
 
 // AI: below section was generated by an AI
@@ -1674,7 +1789,7 @@ function startFxLv()
 {
 	stopFxLv();
 	placeFxLv();
-	if (!fxLvOn && !d.querySelector('#fxmenu .fxlvc')) return;
+	if (!fxLvOn && !d.querySelector('#fxmenu .fxlvc, #fxcard .fxlvc')) return;
 	if (ws && ws.readyState === WebSocket.CONNECTING) { ws.addEventListener('open', startFxLv, {once: true}); return; }
 	if (ws && ws.readyState === WebSocket.OPEN) {
 		fxLvWsCb = (e) => { if (e.data instanceof ArrayBuffer) drawFxLv(new Uint8Array(e.data)); };
@@ -1701,7 +1816,7 @@ function placeFxLv()
 {
 	let c = gId('fxlvc');
 	const sel = gId('fxlist').querySelector('.lstI.selected');
-	if (!fxLvOn || !sel) { if (c) c.remove(); return; }
+	if (!fxLvOn || !sel || sel.classList.contains('fxopen')) { if (c) c.remove(); return; } // an expanded card has its own preview
 	if (!c) {
 		c = d.createElement('canvas');
 		c.id = 'fxlvc';
@@ -2130,6 +2245,8 @@ function updateSelectedFx()
 			if (selectedName.indexOf("\u266A")<0 && selectedName.indexOf("\u266B")<0) seg.classList.add('hide'); else seg.classList.remove('hide'); // also "♫ "?
 		});
 	}
+	if (fxDetOn() && fxMenuId === selectedFx) closeFxMenu(); // the active effect has its own card
+	placeFxCard(); // expanded card with the effect settings below the selected effect
 	placeFxLv(); // move the live preview strip to the selected effect
 	if (gId('fxmenu') && !!gId('fxmenu').querySelector('.fxlvc') !== (fxMenuId === selectedFx)) renderFxMenu();
 }
@@ -2395,7 +2512,7 @@ function setEffectParameters(idx)
 
 	// set the bottom position of selected effect (sticky) as the top of sliders div
 	function setSelectedEffectPosition() {
-		if (simplifiedUI) return;
+		if (simplifiedUI || fxDetOn()) return; // detailed view: effects do not stick, the settings are in the card
 		let top = parseInt(getComputedStyle(gId("sliders")).height);
 		top += 5;
 		let sel = d.querySelector('#fxlist .selected');
