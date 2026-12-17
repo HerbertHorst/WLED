@@ -1729,6 +1729,70 @@ canvas.fxmlv {
 	background: #000;
 }
 
+/* detailed effect list (UI setting "Detailed effect list"): cards with left aligned names and badges */
+#fxlist .fxbadges {
+	display: none;
+}
+.fxdet #fxlist .lstI {
+	border-radius: 14px;
+	text-align: left;
+}
+.fxdet #fxlist .lstIcontent {
+	padding: 10px 70px 2px 16px;
+	text-align: left;
+}
+.fxdet #fxlist .lstIname {
+	font-weight: bold;
+	-webkit-filter: none;
+	filter: none;
+}
+.fxdet #fxlist .fxg { /* glyphs stay in the name (used by the filters) but are shown as badges */
+	position: absolute;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+}
+.fxdet #fxlist .fxbadges {
+	display: block;
+	height: 18px;
+	padding: 0 70px 10px 16px;
+	overflow: hidden;
+	white-space: nowrap;
+	text-align: left;
+	font-size: 11px;
+	line-height: 18px;
+}
+.fxdet #fxlist .fxbadges span {
+	display: inline-block;
+	margin-right: 4px;
+	padding: 0 6px;
+	border-radius: 6px;
+	border: 1px solid var(--c-4);
+	color: var(--c-b);
+}
+.fxdet #fxlist .fxbadges .fxrun {
+	border: 0;
+	margin-left: 0;
+	vertical-align: top;
+}
+.fxdet #fxlist .lstI.selected {
+	top: calc(var(--sti) + 66px);
+	border-color: var(--c-6);
+}
+.fxdet #fxlist .lstI.selected .lstIcontent,
+.fxdet #fxlist .lstI.selected .fxbadges {
+	padding-left: 42px; /* room for the radio mark */
+}
+.fxdet #fxlist .lstI.selected .fxbadges span {
+	border-color: var(--c-6);
+}
+.fxdet #fxlvc {
+	bottom: 4px;
+	left: 42px;
+	width: calc(100% - 112px);
+}
+
 /* category sections */
 .fxcat {
 	max-width: 280px;

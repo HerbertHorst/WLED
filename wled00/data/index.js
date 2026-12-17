@@ -34,7 +34,7 @@ var cfg = {
 	theme:{base:"dark", bg:{url:"", rnd: false, rndGrayscale: false, rndBlur: false}, alpha:{bg:0.6,tab:0.8}, color:{bg:""}},
 	comp :{colors:{picker: true, rgb: false, quick: true, hex: false},
 		  labels:true, pcmbot:false, pid:true, seglen:false, segpwr:false, segexp:false,
-		  css:true, hdays:false, fxdef:true, on:0, off:0, idsort: false}
+		  css:true, hdays:false, fxdef:true, on:0, off:0, idsort: false, fxview: false}
 };
 // [year (0 for any year), month, day, duration in days, image url]
 var hol = [
@@ -111,6 +111,7 @@ function applyCfg()
 	sCol('--bmt', l ? "0px":"5px");
 	sCol('--t-b', cfg.theme.alpha.tab);
 	sCol('--sgp', !cfg.comp.segpwr ? "block":"none"); // show/hide segment power
+	d.documentElement.classList.toggle('fxdet', !!cfg.comp.fxview); // detailed effect list (cards with badges)
 	size();
 	localStorage.setItem('wledUiCfg', JSON.stringify(cfg));
 	if (lastinfo.leds) updateUI(); // update component visibility
@@ -969,24 +970,28 @@ function populateEffects()
 		let id = ef.id;
 		let nm = ef.name+" ";
 		let fd = "";
+		let bd = []; // badges for the detailed effect list
 		if (ef.name.indexOf("RSVD") < 0) {
 			if (Array.isArray(fxdata) && fxdata.length>id) {
 				if (fxdata[id].length==0) fd = ";;!;1"
 				else fd = fxdata[id];
 				let eP = (fd == '')?[]:fd.split(";"); // effect parameters
 				let p = (eP.length<3 || eP[2]==='')?[]:eP[2].split(","); // palette data
-				if (p.length>0 && (p[0] !== "" && !isNumeric(p[0]))) nm += "&#x1F3A8;";	// effects using palette
+				let gl = ""; // flag glyphs (also used by the effect filters)
+				if (p.length>0 && (p[0] !== "" && !isNumeric(p[0]))) { gl += "&#x1F3A8;"; bd.push("Palette"); }	// effects using palette
 				let m = (eP.length<4 || eP[3]==='')?'1':eP[3]; // flags
 				if (id == 0) m = ''; // solid has no flags
 				if (m.length>0) {
-					if (m.includes('0')) nm += "&#8226;"; // 0D effects (PWM & On/Off)
-					if (m.includes('1')) nm += "&#8942;"; // 1D effects
-					if (m.includes('2')) nm += "&#9638;"; // 2D effects
-					if (m.includes('v')) nm += "&#9834;"; // volume effects
-					if (m.includes('f')) nm += "&#9835;"; // frequency effects
+					if (m.includes('0')) { gl += "&#8226;"; bd.push("0D"); } // 0D effects (PWM & On/Off)
+					if (m.includes('1')) { gl += "&#8942;"; bd.push("1D"); } // 1D effects
+					if (m.includes('2')) { gl += "&#9638;"; bd.push("2D"); } // 2D effects
+					if (m.includes('v')) { gl += "&#9834;"; bd.push("&#9834; Volume"); } // volume effects
+					if (m.includes('f')) { gl += "&#9835;"; bd.push("&#9835; Frequency"); } // frequency effects
 				}
+				nm += `<span class="fxg">${gl}</span>`;
 			}
 			html += generateListItemHtml('fx',id,nm,'setFX',
+				`<div class="fxbadges">${bd.map((b)=>`<span>${b}</span>`).join('')}</div>`+
 				`<div class="fxact"><button class="fxbtn fxfav" aria-label="Favorite" onclick="event.stopPropagation();tglFxFav(${id})">&#9734;</button>`+
 				`<button class="fxbtn" aria-label="More" onclick="event.stopPropagation();fxMenu(${id})">&#8943;</button></div>`,fd);
 		}
@@ -1220,8 +1225,9 @@ function updateFxLabels()
 		let byFx = {};
 		for (const g of lastSegs) if (g.on) (byFx[g.fx] = byFx[g.fx] || []).push(segName(g));
 		for (const fx in byFx) {
-			const c = gId('fxlist').querySelector(`.lstI[data-id="${fx}"] .lstIcontent`);
-			if (!c) continue;
+			const it = gId('fxlist').querySelector(`.lstI[data-id="${fx}"]`);
+			if (!it) continue;
+			const c = cfg.comp.fxview ? it.querySelector('.fxbadges') : it.querySelector('.lstIcontent');
 			const r = d.createElement('span');
 			r.className = 'fxrun';
 			r.textContent = byFx[fx].join(', ');
