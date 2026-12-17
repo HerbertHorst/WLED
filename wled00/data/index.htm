@@ -176,35 +176,54 @@
 		<div id="fx">
 			<p class="labels hd" id="modeLabel">Effect mode</p>
 			<div id="segchips" class="hide"></div>
-			<div class="staytop fnd" id="fxFind" onmousedown="preventBlur(event);">
-				<input type="text" placeholder="Search" oninput="search(this,'fxlist')" onfocus="filterFocus(event);search(this,'fxlist');" onblur="filterFocus(event);">
+			<div id="fxactive" class="hide"></div>
+			<div class="staytop fnd" id="fxFind">
+				<input type="text" placeholder="Search" oninput="search(this,'fxlist')" onfocus="search(this,'fxlist');">
 				<i class="icons clear-icon" onclick="clean(this);">&#xe38f;</i>
 				<i class="icons search-icon" style="cursor:pointer;">&#xe0a1;</i>
-				<div id="filters" class="filter fade">
-					<label id="filterPal" title="Uses palette" class="check fchkl">&#x1F3A8;
-						<input type="checkbox" data-flt="&#x1F3A8;" onchange="filterFx();">
-						<span class="checkmark"></span>
-					</label>
-					<label id="filter0D" title="Single pixel" class="check fchkl">&#8226;
-						<input type="checkbox" data-flt="&#8226;" onchange="filterFx();">
-						<span class="checkmark"></span>
-					</label>
-					<label id="filter1D" title="1D" class="check fchkl">&#8942;
-						<input type="checkbox" data-flt="&#8942;" onchange="filterFx();">
-						<span class="checkmark"></span>
-					</label>
-					<label id="filter2D" title="2D" class="check fchkl">&#9638;
-						<input type="checkbox" data-flt="&#9638;" onchange="filterFx();">
-						<span class="checkmark"></span>
-					</label>
-					<label id="filterVol" title="Volume" class="check fchkl">&#9834;
-						<input type="checkbox" data-flt="&#9834;" onchange="filterFx();">
-						<span class="checkmark"></span>
-					</label>
-					<label id="filterFreq" title="Frequency" class="check fchkl">&#9835;
-						<input type="checkbox" data-flt="&#9835;" onchange="filterFx();">
-						<span class="checkmark"></span>
-					</label>
+				<button id="fxFltBtn" onclick="tglFxPanel()" aria-expanded="false" aria-controls="fxpanel">Filter<span id="fxFltCnt" class="hide"></span></button>
+				<div id="fxpanel" class="hide">
+					<p class="fxph">Show</p>
+					<label class="check fxpl">Favorites only<input type="checkbox" id="fxvFav" onchange="setFxView()"><span class="checkmark"></span></label>
+					<label class="check fxpl">Audio reactive only &#9834;<input type="checkbox" id="fxvAudio" onchange="setFxView()"><span class="checkmark"></span></label>
+					<label class="check fxpl">Live preview of active effect<input type="checkbox" id="fxvPrev" onchange="setFxPrev(this.checked)"><span class="checkmark"></span></label>
+					<p class="fxph">Type</p>
+					<div id="filters">
+						<label id="filterPal" title="Uses palette" class="check fxpl">&#x1F3A8; Uses palette
+							<input type="checkbox" data-flt="&#x1F3A8;" onchange="filterFx();">
+							<span class="checkmark"></span>
+						</label>
+						<label id="filter0D" title="Single pixel" class="check fxpl">&#8226; Single pixel
+							<input type="checkbox" data-flt="&#8226;" onchange="filterFx();">
+							<span class="checkmark"></span>
+						</label>
+						<label id="filter1D" title="1D" class="check fxpl">&#8942; 1D
+							<input type="checkbox" data-flt="&#8942;" onchange="filterFx();">
+							<span class="checkmark"></span>
+						</label>
+						<label id="filter2D" title="2D" class="check fxpl">&#9638; 2D
+							<input type="checkbox" data-flt="&#9638;" onchange="filterFx();">
+							<span class="checkmark"></span>
+						</label>
+						<label id="filterVol" title="Volume" class="check fxpl">&#9834; Volume
+							<input type="checkbox" data-flt="&#9834;" onchange="filterFx();">
+							<span class="checkmark"></span>
+						</label>
+						<label id="filterFreq" title="Frequency" class="check fxpl">&#9835; Frequency
+							<input type="checkbox" data-flt="&#9835;" onchange="filterFx();">
+							<span class="checkmark"></span>
+						</label>
+					</div>
+					<p class="fxph">My categories</p>
+					<div id="fxvCats"></div>
+					<button class="fxpb" onclick="addFxCat()">+ New category</button>
+					<p class="fxph">Sort</p>
+					<label class="radio fxpl">Favorites first<input type="radio" name="fxsort" value="fav" onchange="setFxSort(this.value)"><span class="radiomark"></span></label>
+					<label class="radio fxpl">A&ndash;Z<input type="radio" name="fxsort" value="az" onchange="setFxSort(this.value)"><span class="radiomark"></span></label>
+					<div class="fxpbtns">
+						<button class="btn" onclick="resetFxView()">Reset</button>
+						<button class="btn" onclick="tglFxPanel()">Done</button>
+					</div>
 				</div>
 			</div>
 			<div id="fxlist" class="list">
@@ -218,6 +237,7 @@
 					</label>
 				</div>
 			</div>
+			<div id="fxcats" class="hide"></div>
 		</div>
 		<div id="sliders">
 			<div id="slider0" class="slider">
