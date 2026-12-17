@@ -8,6 +8,7 @@ var loc = false, locip, locproto = "http:";
 (function devBanner() {
 	if (window.__noDevBanner) return;
 	try { if (window.self !== window.top) return; } catch (e) { return; } // cross-origin iframe, be safe and skip
+	try { if (localStorage.getItem('wledNoDevBanner') === '1') return; } catch (e) {} // hidden by the user (main page)
 	function add() {
 		if (d.getElementById('devBanner')) return;
 		var css = d.createElement('style');
