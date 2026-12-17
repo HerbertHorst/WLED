@@ -33,11 +33,13 @@
 			<p class="hd">Brightness</p>
 			<div class="slider">
 				<i class="icons slider-icon" onclick="tglTheme()" style="transform: translateY(2px);">&#xe2a6;</i>
+				<button class="bristep" onclick="stepBri(-1)" aria-label="Brightness -1">&minus;</button>
 				<div class="sliderwrap il">
-					<input id="sliderBri" onchange="setBri()" oninput="updateTrail(this)" max="255" min="1" type="range" value="128" />
+					<input id="sliderBri" onchange="setBri()" oninput="updateTrail(this);showBriBubble()" max="255" min="1" type="range" value="128" />
 					<div class="sliderdisplay"></div>
+					<output id="briBubble" class="bribubble"></output>
 				</div>
-				<output class="sliderbubble"></output>
+				<button class="bristep" onclick="stepBri(1)" aria-label="Brightness +1">+</button>
 			</div>
 		</div>
 		<iframe id="liveview" src="about:blank"></iframe>
@@ -173,6 +175,7 @@
 	<div id="Effects" class="tabcontent">
 		<div id="fx">
 			<p class="labels hd" id="modeLabel">Effect mode</p>
+			<div id="segchips" class="hide"></div>
 			<div class="staytop fnd" id="fxFind" onmousedown="preventBlur(event);">
 				<input type="text" placeholder="Search" oninput="search(this,'fxlist')" onfocus="filterFocus(event);search(this,'fxlist');" onblur="filterFocus(event);">
 				<i class="icons clear-icon" onclick="clean(this);">&#xe38f;</i>
